@@ -36,6 +36,7 @@ import kotlin.system.exitProcess
 class UpdateManager internal constructor(private val opts: Options, val ui: IUserInterface) {
 	private var cancelled = false
 	private var cancelledStartGame = false
+	private var componentUpdate = false
 	private var errorsOccurred = false
 
 	init {
@@ -113,6 +114,7 @@ class UpdateManager internal constructor(private val opts: Options, val ui: IUse
 			when (lu.handleMultiMC(pf, gson)) {
 				LauncherUtils.LauncherStatus.CANCELLED -> cancelled = true
 				LauncherUtils.LauncherStatus.NOT_FOUND -> Log.info("MultiMC not detected")
+				LauncherUtils.LauncherStatus.SUCCESSFUL -> componentUpdate = true
 				else -> {}
 			}
 			handleCancellation()
@@ -478,6 +480,8 @@ class UpdateManager internal constructor(private val opts: Options, val ui: IUse
 		if (cancelled) {
 			println("Update cancelled by user!")
 			exitProcess(1)
+		} else if (componentUpdate) {
+			println("There's a component update pending, due to Prism Launcher's changes, wait 10 seconds before relaunching the game")
 		} else if (cancelledStartGame) {
 			println("Update cancelled by user! Continuing to start game...")
 			exitProcess(0)

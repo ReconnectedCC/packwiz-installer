@@ -7,8 +7,13 @@ import com.google.gson.JsonSyntaxException
 import link.infra.packwiz.installer.metadata.PackFile
 import link.infra.packwiz.installer.ui.IUserInterface
 import link.infra.packwiz.installer.util.Log
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.util.Locale.getDefault
 import kotlin.io.path.reader
 import kotlin.io.path.writeText
+
 
 class LauncherUtils internal constructor(private val opts: UpdateManager.Options, val ui: IUserInterface) {
 	enum class LauncherStatus {
@@ -66,10 +71,11 @@ class LauncherUtils internal constructor(private val opts: UpdateManager.Options
 			"com.mumfrey.liteloader" to 10,
 			"net.fabricmc.intermediary" to 11
 		)
-		val modLoadersClasses = modLoaders.entries.associate{(k,v)-> v to k}
+		val modLoadersClasses = modLoaders.entries.associate { (k, v) -> v to k }
 		val loaderVersionsFound = HashMap<String, String?>()
 		val outdatedLoaders = mutableSetOf<String>()
-		val components = multimcManifest["components"]?.asJsonArray ?: throw Exception("Invalid mmc-pack.json: no components key")
+		val components =
+			multimcManifest["components"]?.asJsonArray ?: throw Exception("Invalid mmc-pack.json: no components key")
 		components.removeAll {
 			val component = it.asJsonObject
 
@@ -84,17 +90,23 @@ class LauncherUtils internal constructor(private val opts: UpdateManager.Options
 				} else {
 					false // Already up to date; cached metadata is valid
 				}
-			} else { false } // Not a known loader / MC
+			} else {
+				false
+			} // Not a known loader / MC
 		}
 
 		for ((_, loader) in modLoaders
 			.filter {
-				(!loaderVersionsFound.containsKey(it.value) || outdatedLoaders.contains(it.value)) && pf.versions.containsKey(it.value)
+				(!loaderVersionsFound.containsKey(it.value) || outdatedLoaders.contains(it.value)) && pf.versions.containsKey(
+					it.value
+				)
 			}
 		) {
 			manifestModified = true
-			components.add(gson.toJsonTree(
-				hashMapOf("uid" to modLoadersClasses[loader], "version" to pf.versions[loader]))
+			components.add(
+				gson.toJsonTree(
+					hashMapOf("uid" to modLoadersClasses[loader], "version" to pf.versions[loader])
+				)
 			)
 		}
 
@@ -111,7 +123,9 @@ class LauncherUtils internal constructor(private val opts: UpdateManager.Options
 			val sortedComponents = components.sortedWith(nullsLast(compareBy {
 				if (it.isJsonObject) {
 					componentOrders[it.asJsonObject["uid"]?.asString]
-				} else { null }
+				} else {
+					null
+				}
 			}))
 			components.removeAll { true }
 			sortedComponents.forEach { components.add(it) }
@@ -125,17 +139,37 @@ class LauncherUtils internal constructor(private val opts: UpdateManager.Options
 				IUserInterface.UpdateConfirmationResult.CANCELLED -> {
 					return LauncherStatus.CANCELLED
 				}
+
 				IUserInterface.UpdateConfirmationResult.CONTINUE -> {
 					return LauncherStatus.SUCCESSFUL
 				}
+
 				else -> {}
 			}
+			//YOU WERE THE CHOSEN ONE, PRISM LAUNCHER... WHYYYYYY?
 
-			manifestPath.nioPath.writeText(gson.toJson(multimcManifest))
-			Log.info("Successfully updated mmc-pack.json based on version metadata")
+			val tempFile: File = File.createTempFile("packwiz-comp-upd-", ".tmp")
+			Files.write(tempFile.toPath(), gson.toJson(multimcManifest).toByteArray(StandardCharsets.UTF_8))
+			val tempPath: String? = tempFile.absolutePath
 
-			return LauncherStatus.SUCCESSFUL
-		}
+			val os = System.getProperty("os.name").lowercase(getDefault())
+
+			if (os.contains("win")) {
+				ProcessBuilder(
+					"cmd", "/c",
+					"start /b \"\" cmd /c timeout /t 10 /nobreak > nul && move /y \"" + tempPath + "\" \"" + manifestPath.nioPath.toAbsolutePath() + "\""
+				).start()
+			} else {
+				ProcessBuilder(
+					"bash", "-c",
+					"(nohup bash -c 'sleep 10 && mv \"" + tempPath + "\" \"" + manifestPath.nioPath.toAbsolutePath() + "\"' > /dev/null 2>&1 &)"
+				).start().waitFor()
+			}
+		//manifestPath.nioPath.writeText(gson.toJson(multimcManifest))
+		Log.info("Successfully updated mmc-pack.json based on version metadata")
+
+		return LauncherStatus.SUCCESSFUL
+	}
 
 		return LauncherStatus.NO_CHANGES
 	}
