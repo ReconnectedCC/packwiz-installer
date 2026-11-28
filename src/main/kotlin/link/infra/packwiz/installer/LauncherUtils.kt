@@ -24,6 +24,7 @@ class LauncherUtils internal constructor(private val opts: UpdateManager.Options
 	}
 
 	fun handleMultiMC(pf: PackFile, gson: Gson): LauncherStatus {
+		if (opts.skipComponents) return LauncherStatus.NO_CHANGES;
 		// MultiMC MC and loader version checker
 		val manifestPath = opts.multimcFolder / "mmc-pack.json"
 
@@ -163,7 +164,7 @@ class LauncherUtils internal constructor(private val opts: UpdateManager.Options
 				ProcessBuilder(
 					"bash", "-c",
 					"(nohup bash -c 'sleep 10 && mv \"" + tempPath + "\" \"" + manifestPath.nioPath.toAbsolutePath() + "\"' > /dev/null 2>&1 &)"
-				).start().waitFor()
+				).start()
 			}
 		//manifestPath.nioPath.writeText(gson.toJson(multimcManifest))
 		Log.info("Successfully updated mmc-pack.json based on version metadata")

@@ -50,6 +50,7 @@ class UpdateManager internal constructor(private val opts: Options, val ui: IUse
 		val multimcFolder: PackwizFilePath,
 		val side: Side,
 		val timeout: Long,
+		val skipComponents: Boolean
 	)
 
 	// TODO: make this return a value based on results?
@@ -481,7 +482,7 @@ class UpdateManager internal constructor(private val opts: Options, val ui: IUse
 			println("Update cancelled by user!")
 			exitProcess(1)
 		} else if (componentUpdate) {
-			println("There's a component update pending, due to Prism Launcher's changes, wait 10 seconds before relaunching the game")
+			ui.showErrorAndExit("There's a component update pending, due to Prism Launcher's changes, wait 10 seconds before relaunching the game")
 		} else if (cancelledStartGame) {
 			println("Update cancelled by user! Continuing to start game...")
 			exitProcess(0)
